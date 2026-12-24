@@ -94,14 +94,6 @@
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <button
           type="button"
-          onclick="openOptionsModal()"
-          class="rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-[#eab308] border border-[#eab308]/50 text-xs font-bold px-2.5 py-2 transition"
-          title="Creator Options (PIN Required)"
-        >
-          Options
-        </button>
-        <button
-          type="button"
           onclick="openShareModal()"
           class="rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] active:scale-[0.98] text-white text-xs sm:text-sm font-bold px-3 py-2 transition shadow-sm"
         >
@@ -346,11 +338,11 @@
                 id="creator-paypal-qr"
                 src="./paypal-qr.png"
                 alt="Creator PayPal QR code"
-                onerror="this.src='https://placehold.co/400x400/ffffff/0f172a?text=QR+Fallback'"
+                onerror="this.src='https://placehold.co/400x400/ffffff/0f172a?text=Upload+paypal-qr.png'"
               />
             </div>
             <p class="mt-2.5 text-[11px] text-slate-300 text-center">
-              Upload your exact PayPal QR in Creator Options (PIN: 1234).
+              Scan with PayPal or your camera app to support the creator.
             </p>
           </div>
 
@@ -360,11 +352,11 @@
                 id="creator-instapay-qr"
                 src="./instapay-qr.png"
                 alt="Creator Philippines InstaPay QR code"
-                onerror="this.src='https://placehold.co/400x400/ffffff/0f172a?text=QR+Fallback'"
+                onerror="this.src='https://placehold.co/400x400/ffffff/0f172a?text=Upload+instapay-qr.png'"
               />
             </div>
             <p class="mt-2.5 text-[11px] text-[#eab308] text-center">
-              Upload your exact InstaPay / QR Ph image in Creator Options.
+              For Philippine banking/e-wallet apps supporting InstaPay / QR Ph.
             </p>
           </div>
 
@@ -487,54 +479,8 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL: CREATOR OPTIONS (PIN-LOCKED) ==================== -->
-  <div id="options-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-md rounded-3xl bg-white border-2 border-[#eab308] shadow-2xl overflow-hidden">
-      <div class="bg-slate-950 text-[#eab308] px-5 py-4 flex items-center justify-between">
-        <div>
-          <h2 class="text-base font-black">Creator Options (Private)</h2>
-          <p class="text-[11px] text-slate-300">Locked to creator PIN • Demo default: 1234</p>
-        </div>
-        <button type="button" onclick="closeOptionsModal()" class="rounded-xl bg-white/10 hover:bg-white/20 text-white px-3 py-1 text-xs font-bold">
-          Close
-        </button>
-      </div>
-
-      <div id="options-lock-panel" class="p-5 space-y-3">
-        <label for="creator-pin-input" class="block text-xs font-bold text-slate-700">Enter Creator PIN</label>
-        <input id="creator-pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="1234" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold tracking-widest" />
-        <p id="pin-error" class="text-xs font-bold text-[#ef4444] min-h-[1rem]" aria-live="polite"></p>
-        <button type="button" onclick="unlockCreatorOptions()" class="w-full rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-black py-3 text-sm">
-          Unlock Creator QR Settings
-        </button>
-      </div>
-
-      <div id="options-editor-panel" class="hidden p-5 space-y-4">
-        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-2">
-          <label for="upload-paypal-qr" class="block text-xs font-black text-[#2563eb]">Replace Global PayPal QR Image</label>
-          <input id="upload-paypal-qr" type="file" accept="image/*" class="block w-full text-xs text-slate-700" />
-        </div>
-        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-2">
-          <label for="upload-instapay-qr" class="block text-xs font-black text-[#10b981]">Replace PH InstaPay QR Image</label>
-          <input id="upload-instapay-qr" type="file" accept="image/*" class="block w-full text-xs text-slate-700" />
-        </div>
-        <p id="options-status" class="text-xs font-bold text-[#10b981] min-h-[1rem]" aria-live="polite"></p>
-        <div class="grid grid-cols-2 gap-2">
-          <button type="button" onclick="saveCreatorQRs()" class="rounded-xl bg-[#10b981] hover:bg-[#059669] text-white font-black py-2.5 text-xs">
-            Save QR Codes
-          </button>
-          <button type="button" onclick="lockCreatorOptions()" class="rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 text-xs">
-            Lock & Exit
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <script>
     const STORAGE_KEY = 'bb_bill_pay_requests_v2';
-    const CREATOR_QR_KEY = 'bb_creator_qrs_v2';
-    const CREATOR_PIN = '1234';
     const SCAN_AUTO_COMPLETE_MS = 5000;
 
     const DEMO_REQUESTS = [
@@ -595,7 +541,6 @@
     let currentIndex = 0;
     let scanTimerId = null;
     let scanProgressIntervalId = null;
-    let creatorUnlocked = false;
     let touchStartY = null;
 
     function formatMoney(amount, currency = 'USD') {
@@ -745,7 +690,6 @@
 
     function completeGoodDeedAutomatically() {
       const item = filteredRequests[currentIndex] || DEMO_REQUESTS[0];
-      applySavedCreatorQRs();
       const detailEl = document.getElementById('thank-you-detail');
       if (detailEl) {
         detailEl.textContent =
@@ -844,60 +788,6 @@
       }
     }
 
-    /* Creator Options Modal */
-    function applySavedCreatorQRs() {
-      try {
-        const raw = localStorage.getItem(CREATOR_QR_KEY);
-        if (!raw) return;
-        const saved = JSON.parse(raw);
-        if (saved.paypal) document.getElementById('creator-paypal-qr').src = saved.paypal;
-        if (saved.instapay) document.getElementById('creator-instapay-qr').src = saved.instapay;
-      } catch (err) {
-        console.warn('Could not load saved creator QR images.');
-      }
-    }
-    function openOptionsModal() {
-      document.getElementById('pin-error').textContent = '';
-      document.getElementById('options-status').textContent = '';
-      document.getElementById('options-lock-panel').classList.toggle('hidden', creatorUnlocked);
-      document.getElementById('options-editor-panel').classList.toggle('hidden', !creatorUnlocked);
-      document.getElementById('options-modal').classList.remove('hidden');
-    }
-    function closeOptionsModal() {
-      document.getElementById('options-modal').classList.add('hidden');
-    }
-    function unlockCreatorOptions() {
-      const pin = document.getElementById('creator-pin-input').value.trim();
-      if (pin !== CREATOR_PIN) {
-        document.getElementById('pin-error').textContent = 'Incorrect PIN. Demo default is 1234.';
-        return;
-      }
-      creatorUnlocked = true;
-      document.getElementById('creator-pin-input').value = '';
-      document.getElementById('options-lock-panel').classList.add('hidden');
-      document.getElementById('options-editor-panel').classList.remove('hidden');
-    }
-    function lockCreatorOptions() {
-      creatorUnlocked = false;
-      closeOptionsModal();
-    }
-    async function saveCreatorQRs() {
-      const statusEl = document.getElementById('options-status');
-      const paypalFile = document.getElementById('upload-paypal-qr').files[0];
-      const instapayFile = document.getElementById('upload-instapay-qr').files[0];
-      try {
-        const raw = localStorage.getItem(CREATOR_QR_KEY);
-        const existing = raw ? JSON.parse(raw) : {};
-        if (paypalFile) existing.paypal = await readFileAsDataUrl(paypalFile);
-        if (instapayFile) existing.instapay = await readFileAsDataUrl(instapayFile);
-        localStorage.setItem(CREATOR_QR_KEY, JSON.stringify(existing));
-        applySavedCreatorQRs();
-        statusEl.textContent = 'Saved creator QR codes!';
-      } catch (err) {
-        statusEl.textContent = 'Could not save QR image (try a smaller file).';
-      }
-    }
-
     /* Vertical Swipe & Keyboard Arrow Navigation */
     const swipeStage = document.getElementById('swipe-stage');
     if (swipeStage) {
@@ -920,7 +810,6 @@
     });
 
     /* Initialize */
-    applySavedCreatorQRs();
     renderCard();
   </script>
 </body>
