@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bored Billionaires Bill Pay — Global Holiday PWA</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    /* Global typography and overflow safety */
+    html, body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(160deg, #eff6ff 0%, #f0fdf4 45%, #fffbeb 100%);
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    /* Smooth card entrance animation when switching requests */
+    @keyframes cardPopIn {
+      0% { opacity: 0; transform: translateY(14px) scale(0.985); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .card-enter {
+      animation: cardPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Image-only 3D flip stage */
+    .perspective-stage {
+      perspective: 1200px;
+    }
+    .flip-card {
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.6s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+    .flip-card.is-flipped {
+      transform: rotateY(180deg);
+    }
+    .flip-face, .flip-back {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .flip-back {
+      transform: rotateY(180deg);
+    }
+
+    /* Crisp white quiet zone so QR scanners can always read the code */
+    .qr-quiet-zone {
+      background: #ffffff;
+      padding: 12px;
+      border-radius: 18px;
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.18);
+    }
+    .qr-quiet-zone img {
+      display: block;
+      width: 100%;
+      height: auto;
+      image-rendering: pixelated;
+    }
+
+    /* Subtle festive float on Thank You polar bear */
+    @keyframes gentleFloat {
+      0%, 100% { transform: translateY(0px) rotate(-0.5deg); }
+      50% { transform: translateY(-6px) rotate(0.5deg); }
+    }
+    .bear-float {
+      animation: gentleFloat 4s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- TOP NAVIGATION BAR -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b-2 border-[#eab308]/40 shadow-sm">
+    <div class="max-w-4xl mx-auto px-3 sm:px-5 py-3 flex items-center justify-between gap-2">
+      <button type="button" onclick="showFeedView()" class="flex items-center gap-2 text-left min-w-0">
+        <span class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563eb] via-[#10b981] to-[#eab308] text-white font-black flex items-center justify-center shadow shrink-0">
+          B
+        </span>
+        <div class="min-w-0">
+          <p class="text-sm sm:text-base font-black text-slate-900 truncate leading-tight">
+            Bored Billionaires
+          </p>
+          <p class="text-[10px] sm:text-xs font-bold text-[#f97316] truncate">
+            Global Holiday Bill Pay • No Login
+          </p>
+        </div>
+      </button>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button
+          type="button"
+          onclick="openOptionsModal()"
+          class="rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-[#eab308] border border-[#eab308]/50 text-xs font-bold px-2.5 py-2 transition"
+          title="Creator Options (PIN Required)"
+        >
+          Options
+        </button>
+        <button
+          type="button"
+          onclick="openShareModal()"
+          class="rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] active:scale-[0.98] text-white text-xs sm:text-sm font-bold px-3 py-2 transition shadow-sm"
+        >
+          Share
+        </button>
+        <button
+          type="button"
+          onclick="openPostModal()"
+          class="rounded-xl bg-[#10b981] hover:bg-[#059669] active:scale-[0.98] text-white text-xs sm:text-sm font-bold px-3 sm:px-4 py-2 transition shadow-sm"
+        >
+          + Post Need
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- STATUS BANNER -->
+  <div class="max-w-4xl w-full mx-auto px-4 pt-3">
+    <p id="status-toast" class="text-center text-xs font-bold text-[#2563eb] min-h-[1rem]" aria-live="polite"></p>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 w-full max-w-4xl mx-auto px-4 pb-10 flex flex-col items-center">
+    <!-- ==================== VIEW 1: SWIPE FEED ==================== -->
+    <section id="view-feed" class="w-full flex flex-col items-center">
+      <!-- Currency Filter & Counter Row -->
+      <div class="w-full max-w-md flex items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <button type="button" onclick="setCurrencyFilter('ALL')" data-filter="ALL" class="filter-btn rounded-full px-3 py-1 text-[11px] font-extrabold bg-[#2563eb] text-white transition">All</button>
+          <button type="button" onclick="setCurrencyFilter('USD')" data-filter="USD" class="filter-btn rounded-full px-3 py-1 text-[11px] font-extrabold bg-white text-slate-700 border border-slate-200 transition">USD</button>
+          <button type="button" onclick="setCurrencyFilter('PHP')" data-filter="PHP" class="filter-btn rounded-full px-3 py-1 text-[11px] font-extrabold bg-white text-slate-700 border border-slate-200 transition">PHP</button>
+          <button type="button" onclick="setCurrencyFilter('EUR')" data-filter="EUR" class="filter-btn rounded-full px-3 py-1 text-[11px] font-extrabold bg-white text-slate-700 border border-slate-200 transition">EUR</button>
+        </div>
+        <span id="feed-counter" class="text-[11px] font-extrabold text-slate-600 shrink-0">
+          Request 1 of 3
+        </span>
+      </div>
+
+      <!-- Touch-enabled Vertical Swipe Wrapper -->
+      <div id="swipe-stage" class="w-full max-w-md touch-pan-y select-none">
+        <!-- Main Card (NEVER flips as a whole) -->
+        <article id="request-card" class="card-enter rounded-3xl bg-white border-2 border-slate-200 shadow-xl overflow-hidden">
+          <!-- Top Accent Strip -->
+          <div class="px-4 py-3 bg-gradient-to-r from-[#2563eb] via-[#10b981] to-[#eab308] text-white flex items-center justify-between gap-2">
+            <span id="card-category" class="rounded-lg bg-slate-950/35 backdrop-blur px-2.5 py-1 text-xs font-extrabold uppercase tracking-wide">
+              Groceries
+            </span>
+            <span id="card-region" class="text-xs font-bold bg-white/20 rounded-lg px-2.5 py-1">
+              Global
+            </span>
+          </div>
+
+          <!-- IMAGE-ONLY 3D FLIP STAGE -->
+          <div class="perspective-stage relative bg-slate-900">
+            <div id="image-flip-card" class="flip-card w-full h-72 sm:h-80">
+              <!-- FRONT: Requestor's Uploaded Photo (Starts Unflipped) -->
+              <div
+                role="button"
+                tabindex="0"
+                aria-label="Tap photo to flip image and reveal QR code"
+                onclick="openPaySide()"
+                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openPaySide();}"
+                class="flip-face w-full h-full relative cursor-pointer group"
+              >
+                <img
+                  id="card-image"
+                  src="https://placehold.co/800x520/0f172a/f8fafc?text=Holiday+Groceries+Bill"
+                  alt="Redacted bill or need photo"
+                  onerror="this.src='https://placehold.co/800x520/0f172a/f8fafc?text=Redacted+Need+Photo'"
+                  class="w-full h-full object-cover transition duration-300 group-hover:scale-[1.01]"
+                />
+                <div class="absolute bottom-3 right-3 rounded-full bg-slate-950/85 text-white border border-[#eab308] px-3 py-1 text-[11px] font-bold flex items-center gap-1.5 shadow-lg">
+                  <span class="text-[#eab308]">↻</span> Tap Image to Flip QR
+                </div>
+              </div>
+
+              <!-- BACK: Requestor's QR Code + Automatic Scan Countdown -->
+              <div class="flip-back w-full h-full bg-slate-950 text-white p-4 flex flex-col items-center justify-between">
+                <div class="w-full flex items-center justify-between gap-2">
+                  <span class="rounded-full bg-[#eab308] text-slate-950 px-2.5 py-0.5 text-[11px] font-black uppercase">
+                    Scan QR to Send Help
+                  </span>
+                  <button
+                    type="button"
+                    onclick="flipBackToPhoto()"
+                    class="rounded-lg bg-white/15 hover:bg-white/25 px-2.5 py-1 text-[11px] font-bold text-white transition"
+                  >
+                    Flip Back
+                  </button>
+                </div>
+
+                <div class="qr-quiet-zone w-36 sm:w-40 my-1">
+                  <img
+                    id="back-qr-image"
+                    src="https://placehold.co/400x400/ffffff/0f172a?text=QR+Code"
+                    alt="Requestor payment QR code"
+                    onerror="this.src='https://placehold.co/400x400/ffffff/0f172a?text=QR+Fallback'"
+                  />
+                </div>
+
+                <div class="w-full space-y-1.5">
+                  <div class="flex items-center justify-between text-[11px] text-emerald-300 font-semibold">
+                    <span id="back-ref">Ref: BILL-DEMO-01</span>
+                    <span id="scan-countdown">Auto-completing in 5s…</span>
+                  </div>
+                  <div class="w-full h-2 rounded-full bg-white/15 overflow-hidden">
+                    <div id="scan-progress-bar" class="h-full w-0 bg-gradient-to-r from-[#10b981] via-[#eab308] to-[#f97316] transition-[width] duration-100"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card Details (Remains Unflipped) -->
+          <div class="p-5 space-y-3.5">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-[#f97316]">Anonymous Need</p>
+                <h2 id="card-title" class="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug">
+                  Holiday Groceries
+                </h2>
+              </div>
+              <div class="text-right shrink-0 rounded-2xl bg-[#eab308]/15 border border-[#eab308]/40 px-3 py-2">
+                <p class="text-[10px] font-extrabold uppercase text-[#ca8a04]">Needed</p>
+                <p id="card-amount" class="text-base sm:text-lg font-black text-slate-900">$120.00</p>
+              </div>
+            </div>
+
+            <p id="card-note" class="text-sm text-slate-700 leading-relaxed bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80">
+              Family of four needs help covering holiday staples. Personal details redacted.
+            </p>
+
+            <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+              <span>✓ Redaction reminder acknowledged</span>
+              <button
+                type="button"
+                onclick="flagCurrentCard()"
+                class="text-[#ef4444] hover:underline font-bold"
+              >
+                Report Fake / QR
+              </button>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <!-- TWO PRIMARY BUTTONS BELOW THE CARD: Send Help & Skip -->
+      <div class="w-full max-w-md grid grid-cols-2 gap-3 mt-4">
+        <button
+          type="button"
+          onclick="openPaySide()"
+          class="rounded-2xl bg-[#10b981] hover:bg-[#059669] active:scale-[0.98] text-white font-black py-3.5 px-4 text-sm sm:text-base shadow-lg transition"
+        >
+          Send Help
+        </button>
+        <button
+          type="button"
+          onclick="skipCard()"
+          class="rounded-2xl bg-[#f97316] hover:bg-[#ea580c] active:scale-[0.98] text-white font-black py-3.5 px-4 text-sm sm:text-base shadow-lg transition"
+        >
+          Skip
+        </button>
+      </div>
+
+      <!-- Swipe Navigation Hints -->
+      <div class="w-full max-w-md flex items-center justify-between mt-3 px-1">
+        <button type="button" onclick="prevCard()" class="text-xs font-bold text-[#2563eb] hover:underline">
+          ↑ Previous
+        </button>
+        <span class="text-[11px] font-semibold text-slate-500">Swipe up/down or use arrow keys</span>
+        <button type="button" onclick="nextCard()" class="text-xs font-bold text-[#2563eb] hover:underline">
+          Next ↓
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: THANK YOU END PAGE ==================== -->
+    <section id="view-thank-you" class="hidden w-full max-w-md space-y-5 mt-2">
+      <div class="rounded-3xl bg-[#241913] border-2 border-[#eab308]/50 shadow-2xl overflow-hidden text-white">
+        <!-- Festive Polar Bear Header -->
+        <div class="relative bg-gradient-to-b from-[#4a2e1b] via-[#311f14] to-[#241913] px-6 pt-7 pb-6 text-center">
+          <div class="bear-float mx-auto w-32 h-32 flex items-center justify-center">
+            <svg viewBox="0 0 200 200" class="w-full h-full drop-shadow-[0_10px_18px_rgba(0,0,0,0.45)]" role="img" aria-label="Cute polar bear waving thank you">
+              <circle cx="56" cy="76" r="21" fill="#fffaf3" stroke="#e7d8c9" stroke-width="3" />
+              <circle cx="144" cy="76" r="21" fill="#fffaf3" stroke="#e7d8c9" stroke-width="3" />
+              <circle cx="56" cy="76" r="11" fill="#f6c7b8" />
+              <circle cx="144" cy="76" r="11" fill="#f6c7b8" />
+              <ellipse cx="100" cy="158" rx="46" ry="34" fill="#fffaf3" stroke="#e7d8c9" stroke-width="3" />
+              <path d="M62 134 Q100 152 138 134 L134 150 Q100 166 66 150 Z" fill="#ef4444" />
+              <rect x="114" y="146" width="14" height="28" rx="6" fill="#10b981" />
+              <ellipse cx="43" cy="134" rx="15" ry="22" transform="rotate(-28 43 134)" fill="#fffaf3" stroke="#e7d8c9" stroke-width="3" />
+              <circle cx="40" cy="128" r="7" fill="#f6c7b8" />
+              <ellipse cx="154" cy="154" rx="14" ry="12" fill="#fffaf3" stroke="#e7d8c9" stroke-width="3" />
+              <ellipse cx="100" cy="105" rx="52" ry="44" fill="#fffaf3" stroke="#e7d8c9" stroke-width="3" />
+              <ellipse cx="68" cy="116" rx="9" ry="5.5" fill="#fda4af" opacity="0.65" />
+              <ellipse cx="132" cy="116" rx="9" ry="5.5" fill="#fda4af" opacity="0.65" />
+              <circle cx="80" cy="104" r="6.5" fill="#291d16" />
+              <circle cx="120" cy="104" r="6.5" fill="#291d16" />
+              <circle cx="82.5" cy="101.5" r="2.2" fill="#ffffff" />
+              <circle cx="122.5" cy="101.5" r="2.2" fill="#ffffff" />
+              <ellipse cx="100" cy="114" rx="8" ry="5.5" fill="#291d16" />
+              <path d="M89 124 Q100 134 111 124" fill="none" stroke="#291d16" stroke-width="3.2" stroke-linecap="round" />
+              <path d="M52 84 Q88 26 146 66 Q106 72 52 84 Z" fill="#ef4444" />
+              <rect x="48" y="75" width="104" height="17" rx="8.5" fill="#ffffff" stroke="#e7d8c9" stroke-width="2" />
+              <circle cx="151" cy="67" r="11" fill="#ffffff" stroke="#e7d8c9" stroke-width="2" />
+            </svg>
+          </div>
+
+          <h1 class="mt-2 text-2xl sm:text-3xl font-black text-[#eab308]">THANK YOU!</h1>
+          <p class="mt-1 inline-block rounded-full bg-[#10b981]/20 border border-[#10b981]/40 px-3 py-0.5 text-xs font-bold uppercase tracking-wide text-emerald-200">
+            For Your Kindness!
+          </p>
+          <p id="thank-you-detail" class="mt-3 text-sm text-amber-50/90 leading-relaxed">
+            Scan detected — thank you for helping directly with zero tax or custody.
+          </p>
+        </div>
+
+        <!-- Optional Creator Support Box -->
+        <div class="p-5 bg-[#1b130e] border-t border-white/10 space-y-4">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold text-white">Support the Creator</h2>
+              <p class="text-xs text-amber-100/80">Any donation amount is welcome (100% optional).</p>
+            </div>
+            <span class="rounded-lg bg-[#eab308]/20 text-[#eab308] px-2.5 py-1 text-[10px] font-black uppercase">
+              Optional Tip
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 rounded-xl bg-black/40 p-1 border border-white/10">
+            <button id="tip-tab-global" type="button" onclick="switchTipRail('global')" class="rounded-lg py-2 px-3 text-xs font-extrabold bg-[#2563eb] text-white transition">
+              Global (PayPal)
+            </button>
+            <button id="tip-tab-ph" type="button" onclick="switchTipRail('ph')" class="rounded-lg py-2 px-3 text-xs font-extrabold text-amber-100/80 hover:text-white transition">
+              PH (InstaPay)
+            </button>
+          </div>
+
+          <div id="tip-panel-global" class="rounded-2xl bg-white/5 border border-white/10 p-4 flex flex-col items-center">
+            <div class="qr-quiet-zone w-44">
+              <img
+                id="creator-paypal-qr"
+                src="https://placehold.co/400x400/ffffff/0f172a?text=PayPal+QR"
+                alt="Creator PayPal QR code"
+                onerror="this.src='https://placehold.co/400x400/ffffff/0f172a?text=QR+Fallback'"
+              />
+            </div>
+            <p class="mt-2.5 text-[11px] text-slate-300 text-center">
+              Upload your exact PayPal QR in Creator Options (PIN: 1234).
+            </p>
+          </div>
+
+          <div id="tip-panel-ph" class="hidden rounded-2xl bg-white/5 border border-white/10 p-4 flex flex-col items-center">
+            <div class="qr-quiet-zone w-44">
+              <img
+                id="creator-instapay-qr"
+                src="https://placehold.co/400x400/ffffff/0f172a?text=InstaPay+QR"
+                alt="Creator Philippines InstaPay QR code"
+                onerror="this.src='https://placehold.co/400x400/ffffff/0f172a?text=QR+Fallback'"
+              />
+            </div>
+            <p class="mt-2.5 text-[11px] text-[#eab308] text-center">
+              Upload your exact InstaPay / QR Ph image in Creator Options.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onclick="showFeedView()"
+            class="w-full rounded-2xl bg-gradient-to-r from-[#eab308] to-[#f97316] hover:opacity-95 text-slate-950 font-black py-3.5 text-sm shadow-lg transition"
+          >
+            Back to Feed
+          </button>
+        </div>
+      </div>
+
+      <footer class="rounded-2xl bg-white/80 border border-slate-200 px-4 py-3 text-[11px] text-slate-600 leading-relaxed space-y-1">
+        <p><strong class="text-slate-900">No Custody:</strong> This app does not hold or transmit funds. All transfers go directly between participants.</p>
+        <p><strong class="text-slate-900">Verify First:</strong> Always confirm the payee name inside your banking or wallet app before sending.</p>
+      </footer>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL: POST ANONYMOUS NEED ==================== -->
+  <div id="post-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-white border-2 border-[#10b981] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="bg-gradient-to-r from-[#10b981] to-[#2563eb] text-white px-5 py-4 flex items-center justify-between shrink-0">
+        <div>
+          <h2 class="text-base font-black">Post Anonymous Need</h2>
+          <p class="text-[11px] text-white/85">No login required • Redact personal details</p>
+        </div>
+        <button type="button" onclick="closePostModal()" class="rounded-xl bg-white/20 hover:bg-white/30 px-3 py-1 text-xs font-bold">
+          Close
+        </button>
+      </div>
+
+      <form id="post-form" onsubmit="submitAnonymousNeed(event)" class="p-5 space-y-3 overflow-y-auto">
+        <div>
+          <label for="post-title" class="block text-xs font-bold text-slate-700 mb-1">What do you need to pay? *</label>
+          <input id="post-title" type="text" required placeholder="e.g., Holiday Groceries, Power Bill" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label for="post-amount" class="block text-xs font-bold text-slate-700 mb-1">Amount *</label>
+            <input id="post-amount" type="number" step="0.01" min="1" required placeholder="120" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label for="post-currency" class="block text-xs font-bold text-slate-700 mb-1">Currency</label>
+            <select id="post-currency" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="USD">USD ($)</option>
+              <option value="PHP">PHP (₱)</option>
+              <option value="EUR">EUR (€)</option>
+              <option value="GBP">GBP (£)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label for="post-category" class="block text-xs font-bold text-slate-700 mb-1">Category</label>
+            <select id="post-category" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option>Groceries</option>
+              <option>Electricity</option>
+              <option>Water</option>
+              <option>Medical</option>
+              <option>Tuition</option>
+              <option>Holiday Gift</option>
+            </select>
+          </div>
+          <div>
+            <label for="post-region" class="block text-xs font-bold text-slate-700 mb-1">Country / Region</label>
+            <input id="post-region" type="text" placeholder="Global / PH" value="Global" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+        </div>
+
+        <div>
+          <label for="post-note" class="block text-xs font-bold text-slate-700 mb-1">Short Note *</label>
+          <textarea id="post-note" rows="2" required placeholder="Briefly share what the help covers..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></textarea>
+        </div>
+
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2">
+          <label for="post-image" class="block text-xs font-black text-[#ef4444]">Bill / Need Photo (REQUIRED) *</label>
+          <input id="post-image" type="file" accept="image/*" required class="block w-full text-xs text-slate-700" />
+        </div>
+
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2">
+          <label for="post-qr" class="block text-xs font-bold text-[#2563eb]">Payment QR Image (Optional for Demo)</label>
+          <input id="post-qr" type="file" accept="image/*" class="block w-full text-xs text-slate-700" />
+        </div>
+
+        <label class="flex items-start gap-2 text-[11px] text-slate-600">
+          <input id="post-redact" type="checkbox" required class="mt-0.5 accent-[#10b981]" />
+          <span>I redacted sensitive personal details (account numbers, home address, full IDs).</span>
+        </label>
+
+        <button type="submit" class="w-full rounded-xl bg-[#10b981] hover:bg-[#059669] text-white font-black py-3 text-sm shadow">
+          Post Anonymously
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: SHARE KIT ==================== -->
+  <div id="share-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-white border-2 border-[#2563eb] shadow-2xl overflow-hidden">
+      <div class="bg-[#2563eb] text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-black">Share Kit</h2>
+          <p class="text-[11px] text-blue-100">Post to X, Instagram, Threads, or Messenger</p>
+        </div>
+        <button type="button" onclick="closeShareModal()" class="rounded-xl bg-white/20 hover:bg-white/30 px-3 py-1 text-xs font-bold">
+          Close
+        </button>
+      </div>
+      <div class="p-5 space-y-3">
+        <textarea id="share-copy-text" rows="4" readonly class="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 text-xs text-slate-800">Someone needs help with a holiday bill today. Zero login, swipe through redacted needs, tap the photo to flip the QR code, and send help directly. #HolidayKindness #BoredBillionaires</textarea>
+        <button type="button" onclick="copyShareCaption()" class="w-full rounded-xl bg-[#eab308] hover:bg-[#ca8a04] text-slate-950 font-black py-2.5 text-sm">
+          Copy Share Caption
+        </button>
+        <p id="share-copy-status" class="text-xs font-bold text-[#10b981] text-center min-h-[1rem]" aria-live="polite"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CREATOR OPTIONS (PIN-LOCKED) ==================== -->
+  <div id="options-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-white border-2 border-[#eab308] shadow-2xl overflow-hidden">
+      <div class="bg-slate-950 text-[#eab308] px-5 py-4 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-black">Creator Options (Private)</h2>
+          <p class="text-[11px] text-slate-300">Locked to creator PIN • Demo default: 1234</p>
+        </div>
+        <button type="button" onclick="closeOptionsModal()" class="rounded-xl bg-white/10 hover:bg-white/20 text-white px-3 py-1 text-xs font-bold">
+          Close
+        </button>
+      </div>
+
+      <div id="options-lock-panel" class="p-5 space-y-3">
+        <label for="creator-pin-input" class="block text-xs font-bold text-slate-700">Enter Creator PIN</label>
+        <input id="creator-pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="1234" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold tracking-widest" />
+        <p id="pin-error" class="text-xs font-bold text-[#ef4444] min-h-[1rem]" aria-live="polite"></p>
+        <button type="button" onclick="unlockCreatorOptions()" class="w-full rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-black py-3 text-sm">
+          Unlock Creator QR Settings
+        </button>
+      </div>
+
+      <div id="options-editor-panel" class="hidden p-5 space-y-4">
+        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-2">
+          <label for="upload-paypal-qr" class="block text-xs font-black text-[#2563eb]">Replace Global PayPal QR Image</label>
+          <input id="upload-paypal-qr" type="file" accept="image/*" class="block w-full text-xs text-slate-700" />
+        </div>
+        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-2">
+          <label for="upload-instapay-qr" class="block text-xs font-black text-[#10b981]">Replace PH InstaPay QR Image</label>
+          <input id="upload-instapay-qr" type="file" accept="image/*" class="block w-full text-xs text-slate-700" />
+        </div>
+        <p id="options-status" class="text-xs font-bold text-[#10b981] min-h-[1rem]" aria-live="polite"></p>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="saveCreatorQRs()" class="rounded-xl bg-[#10b981] hover:bg-[#059669] text-white font-black py-2.5 text-xs">
+            Save QR Codes
+          </button>
+          <button type="button" onclick="lockCreatorOptions()" class="rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 text-xs">
+            Lock & Exit
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'bb_bill_pay_requests_v2';
+    const CREATOR_QR_KEY = 'bb_creator_qrs_v2';
+    const CREATOR_PIN = '1234';
+    const SCAN_AUTO_COMPLETE_MS = 5000;
+
+    const DEMO_REQUESTS = [
+      {
+        id: 'demo-1',
+        category: 'Groceries',
+        region: 'Global',
+        title: 'Holiday Groceries',
+        amount: 120,
+        currency: 'USD',
+        note: 'Family of four needs help covering holiday staples. Personal details redacted.',
+        ref: 'BILL-DEMO-01',
+        needImage: 'https://placehold.co/800x520/0f172a/f8fafc?text=Holiday+Groceries+Bill',
+        qrImage: 'https://placehold.co/400x400/ffffff/0f172a?text=QR+Code+01'
+      },
+      {
+        id: 'demo-2',
+        category: 'Electricity',
+        region: 'Philippines',
+        title: 'Monthly Power Bill',
+        amount: 2500,
+        currency: 'PHP',
+        note: 'Keeping the lights on for the holidays. Account number blurred for privacy.',
+        ref: 'BILL-DEMO-02',
+        needImage: 'https://placehold.co/800x520/1e293b/f8fafc?text=Electricity+Bill',
+        qrImage: 'https://placehold.co/400x400/ffffff/0f172a?text=QR+Code+02'
+      },
+      {
+        id: 'demo-3',
+        category: 'Medical',
+        region: 'Europe',
+        title: 'Winter Prescription Refill',
+        amount: 65,
+        currency: 'EUR',
+        note: 'Prescription refill receipt with name and address redacted.',
+        ref: 'BILL-DEMO-03',
+        needImage: 'https://placehold.co/800x520/172554/f8fafc?text=Pharmacy+Receipt',
+        qrImage: 'https://placehold.co/400x400/ffffff/0f172a?text=QR+Code+03'
+      }
+    ];
+
+    function loadRequests() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (err) {
+        console.warn('Could not load saved requests, using demo data.');
+      }
+      return [...DEMO_REQUESTS];
+    }
+
+    let allRequests = loadRequests();
+    let activeFilter = 'ALL';
+    let filteredRequests = [...allRequests];
+    let currentIndex = 0;
+    let scanTimerId = null;
+    let scanProgressIntervalId = null;
+    let creatorUnlocked = false;
+    let touchStartY = null;
+
+    function formatMoney(amount, currency = 'USD') {
+      try {
+        return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(Number(amount) || 0);
+      } catch (err) {
+        return `${currency} ${Number(amount || 0).toFixed(2)}`;
+      }
+    }
+
+    function setStatus(message) {
+      const el = document.getElementById('status-toast');
+      if (el) el.textContent = message;
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function clearScanTimer() {
+      if (scanTimerId) {
+        clearTimeout(scanTimerId);
+        scanTimerId = null;
+      }
+      if (scanProgressIntervalId) {
+        clearInterval(scanProgressIntervalId);
+        scanProgressIntervalId = null;
+      }
+    }
+
+    function setCurrencyFilter(code) {
+      activeFilter = code;
+      filteredRequests = code === 'ALL'
+        ? [...allRequests]
+        : allRequests.filter((r) => r.currency === code);
+      if (filteredRequests.length === 0) {
+        filteredRequests = [...allRequests];
+        setStatus(`No ${code} requests yet — showing all.`);
+      } else {
+        setStatus('');
+      }
+      currentIndex = 0;
+
+      document.querySelectorAll('.filter-btn').forEach((btn) => {
+        const isActive = btn.dataset.filter === code;
+        btn.className = isActive
+          ? 'filter-btn rounded-full px-3 py-1 text-[11px] font-extrabold bg-[#2563eb] text-white transition'
+          : 'filter-btn rounded-full px-3 py-1 text-[11px] font-extrabold bg-white text-slate-700 border border-slate-200 transition';
+      });
+      renderCard();
+    }
+
+    function renderCard() {
+      clearScanTimer();
+      const flipEl = document.getElementById('image-flip-card');
+      const cardEl = document.getElementById('request-card');
+      if (flipEl) flipEl.classList.remove('is-flipped');
+      if (cardEl) {
+        cardEl.classList.remove('card-enter');
+        void cardEl.offsetWidth;
+        cardEl.classList.add('card-enter');
+      }
+
+      const item = filteredRequests[currentIndex] || DEMO_REQUESTS[0];
+      const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+      };
+      const setSrc = (id, src) => {
+        const el = document.getElementById(id);
+        if (el) el.src = src;
+      };
+
+      setText('feed-counter', `Request ${currentIndex + 1} of ${filteredRequests.length}`);
+      setText('card-category', item.category);
+      setText('card-region', item.region);
+      setSrc('card-image', item.needImage);
+      setText('card-title', item.title);
+      setText('card-amount', formatMoney(item.amount, item.currency));
+      setText('card-note', item.note);
+      setSrc('back-qr-image', item.qrImage);
+      setText('back-ref', `Ref: ${item.ref}`);
+      setText('scan-countdown', 'Auto-completing in 5s…');
+
+      const bar = document.getElementById('scan-progress-bar');
+      if (bar) bar.style.width = '0%';
+    }
+
+    function startScanAutoComplete() {
+      clearScanTimer();
+      const startedAt = Date.now();
+      const bar = document.getElementById('scan-progress-bar');
+      const label = document.getElementById('scan-countdown');
+
+      scanProgressIntervalId = setInterval(() => {
+        const elapsed = Date.now() - startedAt;
+        const pct = Math.min(100, (elapsed / SCAN_AUTO_COMPLETE_MS) * 100);
+        const remainingSec = Math.max(1, Math.ceil((SCAN_AUTO_COMPLETE_MS - elapsed) / 1000));
+        if (bar) bar.style.width = `${pct}%`;
+        if (label) label.textContent = `Auto-completing in ${remainingSec}s…`;
+      }, 100);
+
+      scanTimerId = setTimeout(() => {
+        clearScanTimer();
+        completeGoodDeedAutomatically();
+      }, SCAN_AUTO_COMPLETE_MS);
+    }
+
+    function openPaySide() {
+      const flipEl = document.getElementById('image-flip-card');
+      if (flipEl) flipEl.classList.add('is-flipped');
+      startScanAutoComplete();
+    }
+
+    function flipBackToPhoto() {
+      clearScanTimer();
+      const flipEl = document.getElementById('image-flip-card');
+      if (flipEl) flipEl.classList.remove('is-flipped');
+      const bar = document.getElementById('scan-progress-bar');
+      if (bar) bar.style.width = '0%';
+    }
+
+    function skipCard() {
+      nextCard();
+    }
+
+    function nextCard() {
+      if (!filteredRequests.length) return;
+      currentIndex = (currentIndex + 1) % filteredRequests.length;
+      renderCard();
+    }
+
+    function prevCard() {
+      if (!filteredRequests.length) return;
+      currentIndex = (currentIndex - 1 + filteredRequests.length) % filteredRequests.length;
+      renderCard();
+    }
+
+    function flagCurrentCard() {
+      setStatus('Flagged for review. Always verify the payee name in your wallet app.');
+    }
+
+    function completeGoodDeedAutomatically() {
+      const item = filteredRequests[currentIndex] || DEMO_REQUESTS[0];
+      applySavedCreatorQRs();
+      const detailEl = document.getElementById('thank-you-detail');
+      if (detailEl) {
+        detailEl.textContent =
+          `Scan detected — thank you for helping with "${item.title}" (${formatMoney(item.amount, item.currency)}) with zero tax or custody.`;
+      }
+      document.getElementById('view-feed').classList.add('hidden');
+      document.getElementById('view-thank-you').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function showFeedView() {
+      clearScanTimer();
+      document.getElementById('view-thank-you').classList.add('hidden');
+      document.getElementById('view-feed').classList.remove('hidden');
+      renderCard();
+    }
+
+    function switchTipRail(rail) {
+      const isGlobal = rail === 'global';
+      document.getElementById('tip-panel-global').classList.toggle('hidden', !isGlobal);
+      document.getElementById('tip-panel-ph').classList.toggle('hidden', isGlobal);
+      document.getElementById('tip-tab-global').className = isGlobal
+        ? 'rounded-lg py-2 px-3 text-xs font-extrabold bg-[#2563eb] text-white transition'
+        : 'rounded-lg py-2 px-3 text-xs font-extrabold text-amber-100/80 hover:text-white transition';
+      document.getElementById('tip-tab-ph').className = !isGlobal
+        ? 'rounded-lg py-2 px-3 text-xs font-extrabold bg-[#10b981] text-white transition'
+        : 'rounded-lg py-2 px-3 text-xs font-extrabold text-amber-100/80 hover:text-white transition';
+    }
+
+    /* Post Need Modal */
+    function openPostModal() {
+      document.getElementById('post-modal').classList.remove('hidden');
+    }
+    function closePostModal() {
+      document.getElementById('post-modal').classList.add('hidden');
+    }
+    async function submitAnonymousNeed(event) {
+      event.preventDefault();
+      try {
+        const imgFile = document.getElementById('post-image').files[0];
+        const qrFile = document.getElementById('post-qr').files[0];
+        if (!imgFile) return;
+
+        const needImage = await readFileAsDataUrl(imgFile);
+        const qrImage = qrFile
+          ? await readFileAsDataUrl(qrFile)
+          : 'https://placehold.co/400x400/ffffff/0f172a?text=User+QR+Code';
+
+        const newItem = {
+          id: `user-${Date.now()}`,
+          title: document.getElementById('post-title').value.trim(),
+          amount: Number(document.getElementById('post-amount').value),
+          currency: document.getElementById('post-currency').value,
+          category: document.getElementById('post-category').value,
+          region: document.getElementById('post-region').value.trim() || 'Global',
+          note: document.getElementById('post-note').value.trim(),
+          ref: `BILL-${Math.floor(1000 + Math.random() * 9000)}`,
+          needImage,
+          qrImage
+        };
+
+        allRequests.unshift(newItem);
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(allRequests));
+        } catch (err) {
+          console.warn('Image too large for localStorage, kept in memory for this session.');
+        }
+
+        document.getElementById('post-form').reset();
+        closePostModal();
+        setCurrencyFilter('ALL');
+        setStatus('Your anonymous need is now live in the feed.');
+      } catch (err) {
+        setStatus('Could not read the uploaded image. Please try another file.');
+      }
+    }
+
+    /* Share Kit Modal */
+    function openShareModal() {
+      document.getElementById('share-copy-status').textContent = '';
+      document.getElementById('share-modal').classList.remove('hidden');
+    }
+    function closeShareModal() {
+      document.getElementById('share-modal').classList.add('hidden');
+    }
+    function copyShareCaption() {
+      const textarea = document.getElementById('share-copy-text');
+      const status = document.getElementById('share-copy-status');
+      try {
+        textarea.focus();
+        textarea.select();
+        const ok = document.execCommand('copy');
+        status.textContent = ok ? 'Copied! Ready to paste on X, Instagram, or Threads.' : 'Select and copy the caption above.';
+      } catch (err) {
+        status.textContent = 'Select and copy the caption above.';
+      }
+    }
+
+    /* Creator Options Modal */
+    function applySavedCreatorQRs() {
+      try {
+        const raw = localStorage.getItem(CREATOR_QR_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (saved.paypal) document.getElementById('creator-paypal-qr').src = saved.paypal;
+        if (saved.instapay) document.getElementById('creator-instapay-qr').src = saved.instapay;
+      } catch (err) {
+        console.warn('Could not load saved creator QR images.');
+      }
+    }
+    function openOptionsModal() {
+      document.getElementById('pin-error').textContent = '';
+      document.getElementById('options-status').textContent = '';
+      document.getElementById('options-lock-panel').classList.toggle('hidden', creatorUnlocked);
+      document.getElementById('options-editor-panel').classList.toggle('hidden', !creatorUnlocked);
+      document.getElementById('options-modal').classList.remove('hidden');
+    }
+    function closeOptionsModal() {
+      document.getElementById('options-modal').classList.add('hidden');
+    }
+    function unlockCreatorOptions() {
+      const pin = document.getElementById('creator-pin-input').value.trim();
+      if (pin !== CREATOR_PIN) {
+        document.getElementById('pin-error').textContent = 'Incorrect PIN. Demo default is 1234.';
+        return;
+      }
+      creatorUnlocked = true;
+      document.getElementById('creator-pin-input').value = '';
+      document.getElementById('options-lock-panel').classList.add('hidden');
+      document.getElementById('options-editor-panel').classList.remove('hidden');
+    }
+    function lockCreatorOptions() {
+      creatorUnlocked = false;
+      closeOptionsModal();
+    }
+    async function saveCreatorQRs() {
+      const statusEl = document.getElementById('options-status');
+      const paypalFile = document.getElementById('upload-paypal-qr').files[0];
+      const instapayFile = document.getElementById('upload-instapay-qr').files[0];
+      try {
+        const raw = localStorage.getItem(CREATOR_QR_KEY);
+        const existing = raw ? JSON.parse(raw) : {};
+        if (paypalFile) existing.paypal = await readFileAsDataUrl(paypalFile);
+        if (instapayFile) existing.instapay = await readFileAsDataUrl(instapayFile);
+        localStorage.setItem(CREATOR_QR_KEY, JSON.stringify(existing));
+        applySavedCreatorQRs();
+        statusEl.textContent = 'Saved creator QR codes!';
+      } catch (err) {
+        statusEl.textContent = 'Could not save QR image (try a smaller file).';
+      }
+    }
+
+    /* Vertical Swipe & Keyboard Arrow Navigation */
+    const swipeStage = document.getElementById('swipe-stage');
+    if (swipeStage) {
+      swipeStage.addEventListener('touchstart', (e) => {
+        touchStartY = e.changedTouches[0].clientY;
+      }, { passive: true });
+      swipeStage.addEventListener('touchend', (e) => {
+        if (touchStartY === null) return;
+        const deltaY = touchStartY - e.changedTouches[0].clientY;
+        if (deltaY > 55) nextCard();
+        else if (deltaY < -55) prevCard();
+        touchStartY = null;
+      }, { passive: true });
+    }
+    document.addEventListener('keydown', (e) => {
+      const feedHidden = document.getElementById('view-feed').classList.contains('hidden');
+      if (feedHidden) return;
+      if (e.key === 'ArrowDown') nextCard();
+      if (e.key === 'ArrowUp') prevCard();
+    });
+
+    /* Initialize */
+    applySavedCreatorQRs();
+    renderCard();
+  </script>
+</body>
+</html>
